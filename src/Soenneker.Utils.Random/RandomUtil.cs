@@ -90,7 +90,7 @@ public static class RandomUtil
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static decimal NextDecimalUniform()
     {
-        Span<byte> bytes = stackalloc byte[12];
+        Span<byte> bytes = stackalloc byte[8];
 
         while (true)
         {
@@ -98,11 +98,7 @@ public static class RandomUtil
 
             int a = BinaryPrimitives.ReadInt32LittleEndian(bytes);
             int b = BinaryPrimitives.ReadInt32LittleEndian(bytes.Slice(4));
-            int c = BinaryPrimitives.ReadInt32LittleEndian(bytes.Slice(8));
-
-            // Map c into [0, _cUpperExclusive)
-            // (uint) makes negatives well-defined; this introduces a small modulo bias.
-            c = (int)((uint)c % _cUpperExclusive);
+            int c = System.Random.Shared.Next(_cUpperExclusive);
 
             var result = new decimal(a, b, c, isNegative: false, scale: _decimalScale);
 
