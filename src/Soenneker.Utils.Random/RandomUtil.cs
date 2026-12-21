@@ -2,6 +2,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Diagnostics.Contracts;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -155,11 +156,18 @@ public static class RandomUtil
         if (count == 0 || count != weights.Count)
             throw new ArgumentException("Invalid input: items and weights must have the same length and not be empty.");
 
+        ReadOnlySpan<double> values = weights switch
+        {
+            double[] array => array,
+            List<double> list when list.GetType() == typeof(List<double>) => CollectionsMarshal.AsSpan(list),
+            _ => default
+        };
+
         double total = 0;
         double maximum = 0;
         for (int i = 0; i < count; i++)
         {
-            double weight = weights[i];
+            double weight = values.IsEmpty ? weights[i] : values[i];
             if (!double.IsFinite(weight) || weight < 0)
                 throw new ArgumentException("All weights must be finite and non-negative.");
             total += weight;
@@ -176,14 +184,16 @@ public static class RandomUtil
             scale = maximum;
             total = 0;
             for (int i = 0; i < count; i++)
-                total += weights[i] / scale;
+                total += (values.IsEmpty ? weights[i] : values[i]) / scale;
         }
 
         double remaining = NextDouble() * total;
         int lastPositive = 0;
         for (int i = 0; i < count; i++)
         {
-            double weight = weights[i] / scale;
+            double weight = values.IsEmpty ? weights[i] : values[i];
+            if (scale != 1)
+                weight /= scale;
             if (weight <= 0)
                 continue;
             lastPositive = i;
