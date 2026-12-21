@@ -103,7 +103,8 @@ public static class RandomUtil
 
             var result = new decimal(a, b, c, isNegative: false, scale: _decimalScale);
 
-            if (result < 1m)
+            // Only the highest possible upper word can reach 10^28 before scaling.
+            if (c < _cUpperExclusive - 1 || result < 1m)
                 return result;
         }
     }
@@ -165,15 +166,29 @@ public static class RandomUtil
 
         double total = 0;
         double maximum = 0;
-        for (int i = 0; i < count; i++)
+        // Contiguous weights can be rescanned for the maximum only when scaling is needed.
+        // Keep custom indexers to a single pass during validation.
+        if (!values.IsEmpty)
         {
-            double weight = values.IsEmpty ? weights[i] : values[i];
-            if (!double.IsFinite(weight) || weight < 0)
-                throw new ArgumentException("All weights must be finite and non-negative.");
-            total += weight;
-            maximum = Math.Max(maximum, weight);
+            foreach (double weight in values)
+            {
+                if (weight is not (>= 0 and <= double.MaxValue))
+                    throw new ArgumentException("All weights must be finite and non-negative.");
+                total += weight;
+            }
         }
-        if (maximum == 0)
+        else
+        {
+            for (int i = 0; i < count; i++)
+            {
+                double weight = weights[i];
+                if (weight is not (>= 0 and <= double.MaxValue))
+                    throw new ArgumentException("All weights must be finite and non-negative.");
+                total += weight;
+                maximum = weight > maximum ? weight : maximum;
+            }
+        }
+        if (total == 0)
             throw new ArgumentException("Total weight must be greater than zero.");
 
         double scale = 1;
@@ -181,6 +196,8 @@ public static class RandomUtil
         // otherwise has too few representable values to preserve the weights.
         if (double.IsPositiveInfinity(total) || total < 2.2250738585072014E-308)
         {
+            foreach (double weight in values)
+                maximum = weight > maximum ? weight : maximum;
             scale = maximum;
             total = 0;
             for (int i = 0; i < count; i++)
