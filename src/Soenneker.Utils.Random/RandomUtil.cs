@@ -157,12 +157,10 @@ public static class RandomUtil
         if (count == 0 || count != weights.Count)
             throw new ArgumentException("Invalid input: items and weights must have the same length and not be empty.");
 
-        ReadOnlySpan<double> values = weights switch
-        {
-            double[] array => array,
-            List<double> list when list.GetType() == typeof(List<double>) => CollectionsMarshal.AsSpan(list),
-            _ => default
-        };
+        // A derived list can reimplement IList<double> with different indexing.
+        ReadOnlySpan<double> values = weights.GetType() == typeof(double[])
+            ? (double[])weights
+            : weights.GetType() == typeof(List<double>) ? CollectionsMarshal.AsSpan((List<double>)weights) : default;
 
         double total = 0;
         double maximum = 0;
@@ -206,6 +204,23 @@ public static class RandomUtil
 
         double remaining = NextDouble() * total;
         int lastPositive = 0;
+        if (!values.IsEmpty && scale == 1)
+        {
+            for (int i = 0; i < values.Length; i++)
+            {
+                double weight = values[i];
+                if (weight <= 0)
+                    continue;
+
+                lastPositive = i;
+                if (remaining < weight)
+                    return items[i];
+                remaining -= weight;
+            }
+
+            return items[lastPositive];
+        }
+
         for (int i = 0; i < count; i++)
         {
             double weight = values.IsEmpty ? weights[i] : values[i];

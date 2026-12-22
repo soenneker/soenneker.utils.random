@@ -9,6 +9,13 @@ namespace Soenneker.Utils.Random.Tests;
 public class PerformanceRegressionTests
 {
     [Test]
+    public void Weighted_selection_respects_a_derived_lists_interface_indexer()
+    {
+        var weights = new ReversedWeights { 1, 0 };
+        RandomUtil.WeightedRandomSelection(new[] { "first", "last" }, weights).Should().Be("last");
+    }
+
+    [Test]
     public void Weighted_selection_handles_overflow_subnormal_and_zero_weights()
     {
         for (int i = 0; i < 1000; i++)
